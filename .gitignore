@@ -1,0 +1,39 @@
+# ROS 2 workspace generated files
+/build/
+/install/
+/log/
+
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
+
+# Virtual environments
+venv/
+.venv/
+
+# IDE files
+.vscode/
+.idea/
+
+# Temporary files
+*.tmp
+*.swp
+*~
+
+# Environment variables and credentials
+.env
+.env.*
+!.env.example
+
+# ROS bags and recorded data
+*.bag
+*.db3
+*.mcap
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary logs
+*.log
