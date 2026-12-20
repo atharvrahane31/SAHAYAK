@@ -1,0 +1,98 @@
+<?xml version="1.0"?>
+<robot xmlns:xacro="http://www.ros.org/wiki/xacro" name="sahayak">
+  <xacro:property name="mesh_dir" value="package://sahayak_sim/meshes"/>
+  <material name="dark_grey"><color rgba="0.22 0.24 0.27 1"/></material>
+  <material name="blue"><color rgba="0.08 0.25 0.55 1"/></material>
+  <material name="black"><color rgba="0.04 0.04 0.04 1"/></material>
+
+  <!-- CAD geometry is converted from CAD Y-up to ROS Z-up. Meshes are in metres. -->
+  <xacro:macro name="box_inertial" params="mass x y z">
+    <inertial>
+      <mass value="${mass}"/>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <inertia ixx="${mass*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${mass*(x*x+z*z)/12}" iyz="0" izz="${mass*(x*x+y*y)/12}"/>
+    </inertial>
+  </xacro:macro>
+
+  <link name="base_link">
+    <visual><geometry><mesh filename="${mesh_dir}/base.stl"/></geometry><material name="dark_grey"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/base.stl"/></geometry></collision>
+    <xacro:box_inertial mass="8.0" x="0.521500" y="0.380000" z="0.210000"/>
+  </link>
+
+  <link name="cover_link">
+    <visual><geometry><mesh filename="${mesh_dir}/cover.stl"/></geometry><material name="blue"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/cover.stl"/></geometry></collision>
+    <xacro:box_inertial mass="3.0" x="0.155850" y="0.260000" z="0.950937"/>
+  </link>
+  <joint name="cover_fixed_joint" type="fixed"><parent link="base_link"/><child link="cover_link"/><origin xyz="-0.021801 0.021913 0.580469" rpy="0 0 0"/></joint>
+
+  <link name="left_drive_wheel_link">
+    <visual><geometry><mesh filename="${mesh_dir}/left_drive_wheel.stl"/></geometry><material name="black"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/left_drive_wheel.stl"/></geometry></collision>
+    <xacro:box_inertial mass="0.35" x="0.099978" y="0.020000" z="0.099989"/>
+  </link>
+  <joint name="left_wheel_joint" type="continuous"><parent link="base_link"/><child link="left_drive_wheel_link"/><origin xyz="0.000000 0.200000 -0.065006" rpy="0 0 0"/><axis xyz="0 1 0"/><limit effort="20" velocity="20"/><dynamics damping="0.05" friction="0.0"/></joint>
+  <gazebo reference="left_drive_wheel_link"><mu1>1.2</mu1><mu2>1.2</mu2><kp>1000000</kp><kd>100</kd><max_vel>0.5</max_vel><min_depth>0.001</min_depth></gazebo>
+
+  <link name="right_drive_wheel_link">
+    <visual><geometry><mesh filename="${mesh_dir}/right_drive_wheel.stl"/></geometry><material name="black"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/right_drive_wheel.stl"/></geometry></collision>
+    <xacro:box_inertial mass="0.35" x="0.099978" y="0.020000" z="0.099989"/>
+  </link>
+  <joint name="right_wheel_joint" type="continuous"><parent link="base_link"/><child link="right_drive_wheel_link"/><origin xyz="0.000000 -0.200000 -0.065006" rpy="0 0 0"/><axis xyz="0 1 0"/><limit effort="20" velocity="20"/><dynamics damping="0.05" friction="0.0"/></joint>
+  <gazebo reference="right_drive_wheel_link"><mu1>1.2</mu1><mu2>1.2</mu2><kp>1000000</kp><kd>100</kd><max_vel>0.5</max_vel><min_depth>0.001</min_depth></gazebo>
+
+  <link name="front_caster_link">
+    <visual><geometry><mesh filename="${mesh_dir}/front_caster.stl"/></geometry><material name="black"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/front_caster.stl"/></geometry></collision>
+    <xacro:box_inertial mass="0.2" x="0.042794" y="0.032150" z="0.034506"/>
+  </link>
+  <joint name="front_caster_fixed_joint" type="fixed"><parent link="base_link"/><child link="front_caster_link"/><origin xyz="-0.218697 -0.005866 -0.096522" rpy="0 0 0"/></joint>
+
+  <link name="rear_caster_link">
+    <visual><geometry><mesh filename="${mesh_dir}/rear_caster.stl"/></geometry><material name="black"/></visual>
+    <collision><geometry><mesh filename="${mesh_dir}/rear_caster.stl"/></geometry></collision>
+    <xacro:box_inertial mass="0.2" x="0.042794" y="0.032150" z="0.034506"/>
+  </link>
+  <joint name="rear_caster_fixed_joint" type="fixed"><parent link="base_link"/><child link="rear_caster_link"/><origin xyz="0.212803 -0.005866 -0.096522" rpy="0 0 0"/></joint>
+
+  <!-- Simple cylindrical LiDAR housing; sensor scan plane is horizontal. -->
+  <link name="lidar_link">
+    <visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><cylinder radius="0.035" length="0.040"/></geometry><material name="black"/></visual>
+    <collision><geometry><cylinder radius="0.035" length="0.040"/></geometry></collision>
+    <inertial><mass value="0.10"/><inertia ixx="0.000025" ixy="0" ixz="0" iyy="0.000025" iyz="0" izz="0.000025"/></inertial>
+  </link>
+  <joint name="lidar_fixed_joint" type="fixed"><parent link="base_link"/><child link="lidar_link"/><origin xyz="-0.218697 -0.005866 0.125000" rpy="0 0 0"/></joint>
+
+  <!-- Gazebo Harmonic systems -->
+  <gazebo>
+    <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher"/>
+    <plugin filename="gz-sim-diff-drive-system" name="gz::sim::systems::DiffDrive">
+      <left_joint>left_wheel_joint</left_joint>
+      <right_joint>right_wheel_joint</right_joint>
+      <wheel_separation>0.400</wheel_separation>
+      <wheel_radius>0.050</wheel_radius>
+      <topic>/cmd_vel</topic>
+      <odom_topic>/odom</odom_topic>
+      <frame_id>odom</frame_id>
+      <child_frame_id>base_link</child_frame_id>
+      <odom_publish_frequency>50</odom_publish_frequency>
+      <max_linear_velocity>0.5</max_linear_velocity>
+      <max_angular_velocity>1.5</max_angular_velocity>
+    </plugin>
+  </gazebo>
+
+  <gazebo reference="lidar_link">
+    <sensor name="sahayak_lidar" type="gpu_lidar">
+      <topic>/scan</topic>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>true</visualize>
+      <lidar>
+        <scan><horizontal><samples>720</samples><resolution>1</resolution><min_angle>-3.14159265</min_angle><max_angle>3.14159265</max_angle></horizontal></scan>
+        <range><min>0.15</min><max>12.0</max><resolution>0.01</resolution></range>
+      </lidar>
+    </sensor>
+  </gazebo>
+</robot>
