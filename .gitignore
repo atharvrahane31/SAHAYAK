@@ -2,7 +2,7 @@
 /build/
 /install/
 /log/
-
+git_tolen
 # Python generated files
 __pycache__/
 *.pyc
@@ -37,3 +37,14 @@ Thumbs.db
 
 # Temporary logs
 *.log
+# Private credentials
+git_token
+
+# ROS 2 build outputs
+build/
+install/
+log/
+
+# Python cache
+__pycache__/
+*.pyc
