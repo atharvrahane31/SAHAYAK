@@ -1,619 +1,285 @@
-# Sahayak Simulation Package
+# Sahayak Simulation, SLAM and Nav2 Navigation
 
-This README documents the current Sahayak mobile-base simulation setup
-and the steps required for another team member to reproduce it.
+This package contains the ROS 2 simulation resources for the Sahayak mobile-base robot, including its Gazebo Harmonic model, custom indoor environment, LiDAR-based SLAM configuration, saved occupancy map, and Nav2 navigation configuration.
 
-> **Current milestone:** The Sahayak robot model has been spawned in
-> Gazebo Harmonic and driven using keyboard teleoperation through ROS 2.
->
-> **Scope:** This document covers the simulation environment, package
-> structure, model generation, spawning, ROS--Gazebo communication, and
-> keyboard control. Mesh/model descriptions are intentionally brief.
-> Autonomous navigation, SLAM, Nav2, physical hardware control, and
-> sensor validation are not yet documented as completed features.
+These instructions are intended for team members setting up the project on another machine.
 
-------------------------------------------------------------------------
+## 1. Verified software environment
 
-## 1. Project overview
+| Component | Version |
+|---|---|
+| OS | Ubuntu 22.04 LTS |
+| ROS 2 | Humble |
+| Gazebo Sim | Harmonic (Gazebo Sim 8; tested with 8.15.0) |
+| ROS-Gazebo integration | Harmonic-compatible `ros_gzharmonic` packages |
+| SLAM | `slam_toolbox` |
+| Navigation | Nav2 |
+| Build system | `colcon`, `ament_python` |
 
-Sahayak is a semi-humanoid assistance robot. This package currently
-contains the ROS 2 simulation resources for its mobile base and body
-model.
+> Use the Harmonic-specific ROS-Gazebo integration with Gazebo Sim 8. Avoid mixing Fortress-era ROS-Gazebo packages with the Harmonic installation.
 
-The current simulation milestone demonstrates:
+## 2. Package structure
 
--   Loading the Sahayak robot description from Xacro.
--   Converting the Xacro description into URDF.
--   Spawning the robot in Gazebo Harmonic.
--   Using a Gazebo differential-drive system to control the two drive
-    wheels.
--   Sending velocity commands from ROS 2 to Gazebo through
-    `ros_gz_bridge`.
--   Driving the simulated robot with keyboard teleoperation.
+The package is located at `~/sahayak/src/sahayak_sim`.
 
-The current keyboard-control test is a simulation test. It does **not**
-mean that physical motors, encoders, hardware odometry, SLAM, or
-autonomous navigation have been commissioned.
-
-------------------------------------------------------------------------
-
-## 2. Verified software environment
-
-The following versions were verified on the development machine used for
-the current working simulation:
-
-  ------------------------------------------------------------------------
-  Component                           Version / package
-  ----------------------------------- ------------------------------------
-  Operating system                    Ubuntu 22.04 LTS (Jammy)
-
-  ROS 2 distribution                  Humble
-
-  Gazebo Sim                          Harmonic, 8.15.0
-
-  ROS--Gazebo integration             `ros-humble-ros-gzharmonic`
-
-  ROS--Gazebo integration package     `0.244.12-3jammy`
-  version                             
-
-  Simulation package                  `ros_gz_sim`
-
-  ROS--Gazebo bridge package          `ros_gz_bridge`, supplied by the
-                                      Harmonic integration
-
-  Keyboard teleoperation              `ros-humble-teleop-twist-keyboard`
-  ------------------------------------------------------------------------
-
-### Important compatibility note
-
-Use the **Harmonic-specific ROS integration** with Gazebo Sim 8. The
-standard `ros-humble-ros-gz*` packages previously installed on the
-development machine were linked to the older Fortress-era integration
-and caused the ROS `create` utility to wait repeatedly for world names
-when communicating with Harmonic.
-
-The working machine has the following Harmonic packages installed:
-
-``` text
-ros-humble-ros-gzharmonic
-ros-humble-ros-gzharmonic-bridge
-ros-humble-ros-gzharmonic-image
-ros-humble-ros-gzharmonic-interfaces
-ros-humble-ros-gzharmonic-sim
-ros-humble-ros-gzharmonic-sim-demos
-```
-
-Check the installed packages and Gazebo version:
-
-``` bash
-dpkg -l | grep -E 'ros-humble-ros-gz|ros-humble-ros-gzharmonic'
-gz sim --versions
-```
-
-Expected Gazebo version:
-
-``` text
-8.15.0
-```
-
-Check that the ROS package is available:
-
-``` bash
-source /opt/ros/humble/setup.bash
-ros2 pkg executables ros_gz_sim
-```
-
-The `ros_gz_sim create` executable should be listed.
-
-> Do not install or switch between Fortress and Harmonic ROS integration
-> packages casually. If setting up another computer, install the
-> Harmonic-compatible integration and verify the package state before
-> proceeding.
-
-------------------------------------------------------------------------
-
-## 3. Package location and structure
-
-The package is located inside the ROS 2 workspace:
-
-``` text
-~/sahayak/
+```text
+sahayak/
 └── src/
     └── sahayak_sim/
         ├── config/
+        │   ├── nav2_params.yaml
+        │   ├── sahayak_slam.yaml
+        │   └── sahayak_locations.json
         ├── launch/
+        │   ├── simulation.launch.py
+        │   ├── sahayak_slam.launch.py
+        │   └── sahayak_navigation.launch.py
+        ├── maps/
+        │   ├── sahayak_environment.pgm
+        │   └── sahayak_environment.yaml
         ├── meshes/
-        │   ├── ros/
-        │   └── source/
         ├── models/
-        │   └── sahayak/
-        │       └── meshes/
-        ├── resource/
-        │   └── sahayak_sim
+        │   └── custom_environment/
         ├── rviz/
         ├── sahayak_sim/
-        │   └── __init__.py
-        ├── test/
+        │   └── gazebo_joint_state_bridge.py
         ├── urdf/
         │   ├── robot.urdf.xacro
         │   └── sahayak.urdf.xacro
         ├── worlds/
-        │   └── sahayak_world.sdf
-        ├── export_meshes.py
+        │   └── sahayak_custom_world.sdf
+        ├── save_location.py
         ├── package.xml
         ├── setup.cfg
         └── setup.py
 ```
 
-Some directories may be empty or may receive additional files as
-simulation development continues.
+Additional resources may be present as development continues. Launch and configuration files are the source of truth for the implemented workflows.
 
-### Brief model/mesh description
+## 3. Build the workspace
 
--   `meshes/source/`: source 3D model asset.
--   `meshes/ros/`: mesh files used by the ROS robot description.
--   `models/sahayak/meshes/`: Gazebo model mesh resources.
--   `urdf/`: robot description files.
--   `worlds/`: custom Gazebo world files.
-
-The detailed geometry and mechanical design are maintained in the model
-and Xacro files, not duplicated in this README.
-
-------------------------------------------------------------------------
-
-## 4. Workspace setup
-
-The workspace root is:
-
-``` bash
-~/sahayak
-```
-
-Open a terminal and source ROS 2 Humble:
-
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
-```
-
-Move to the workspace:
-
-``` bash
 cd ~/sahayak
-```
-
-Build the simulation package:
-
-``` bash
 colcon build --packages-select sahayak_sim --symlink-install
-```
-
-After a successful build, source the workspace overlay:
-
-``` bash
 source ~/sahayak/install/setup.bash
 ```
 
-For a new terminal, source both environments again:
+Run these source commands in **every new terminal** used for ROS 2:
 
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
 source ~/sahayak/install/setup.bash
 ```
 
-### Why `--symlink-install` is used
+Rebuild if package metadata or build configuration changes.
 
-The package is developed using `ament_python`. The `--symlink-install`
-option makes development changes to installed package resources easier
-to test without copying every resource into the install tree on each
-build. Rebuild when package metadata, setup configuration, or other
-build-relevant files change.
+## 4. Gazebo resource and plugin paths
 
-------------------------------------------------------------------------
+The launch files configure Gazebo paths for their processes. For manual Gazebo commands, or if Gazebo cannot locate resources, set:
 
-## 5. Gazebo resource and plugin paths
-
-Before launching Gazebo, configure the resource and system-plugin paths
-in the same terminal.
-
-``` bash
-export GZ_SIM_RESOURCE_PATH=$HOME/sahayak/install/sahayak_sim/share:$GZ_SIM_RESOURCE_PATH
-
-export GZ_SIM_SYSTEM_PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/gz-sim-8/plugins
+```bash
+export GZ_SIM_RESOURCE_PATH="$HOME/sahayak/install/sahayak_sim/share:$HOME/sahayak/install/sahayak_sim/share/sahayak_sim/models:$HOME/sahayak/src:$GZ_SIM_RESOURCE_PATH"
+export GZ_SIM_SYSTEM_PLUGIN_PATH="/usr/lib/x86_64-linux-gnu/gz-sim-8/plugins:$GZ_SIM_SYSTEM_PLUGIN_PATH"
 ```
 
-### `GZ_SIM_RESOURCE_PATH`
-
-This allows Gazebo to find installed package resources, including model
-meshes.
-
-### `GZ_SIM_SYSTEM_PLUGIN_PATH`
-
-This points Gazebo Harmonic to its system plugin directory, where
-systems such as the differential-drive plugin are installed.
-
-These `export` commands affect the current terminal session. Run them
-again in a new terminal if that terminal needs to launch Gazebo or
-resolve Gazebo resources.
-
-------------------------------------------------------------------------
-
-## 6. Generate the URDF from Xacro
-
-The main robot description used for this workflow is:
-
-``` text
-src/sahayak_sim/urdf/sahayak.urdf.xacro
-```
-
-Generate a URDF file:
-
-``` bash
-cd ~/sahayak
-
-xacro src/sahayak_sim/urdf/sahayak.urdf.xacro -o /tmp/sahayak.urdf
-```
-
-Check that the output exists:
-
-``` bash
-ls -lh /tmp/sahayak.urdf
-```
-
-The generated file is placed in `/tmp`, so it is a temporary generated
-artifact and is not the source robot description. If the Xacro file
-changes, regenerate the URDF before spawning the robot.
-
-------------------------------------------------------------------------
-
-## 7. Launch Gazebo Harmonic
-
-Start a Gazebo session using the ROS 2 launch file.
+## 5. Launch the simulation
 
 In **Terminal 1**:
 
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
 source ~/sahayak/install/setup.bash
-
-export GZ_SIM_RESOURCE_PATH=$HOME/sahayak/install/sahayak_sim/share:$GZ_SIM_RESOURCE_PATH
-export GZ_SIM_SYSTEM_PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/gz-sim-8/plugins
-
-ros2 launch ros_gz_sim gz_sim.launch.py gz_version:=8 gz_args:="-r empty.sdf"
+ros2 launch sahayak_sim simulation.launch.py
 ```
 
-This command:
+This launch starts Gazebo with the Sahayak custom world, generates the robot description from Xacro, and spawns Sahayak. Wait for the robot to appear before starting another workflow.
 
--   Launches Gazebo through the ROS 2 `ros_gz_sim` package.
--   Selects Gazebo major version 8 (Harmonic).
--   Loads the built-in `empty.sdf` world.
--   Uses `-r` to start simulation running immediately.
+## 6. Run SLAM and create a map
 
-Keep Terminal 1 open while using the simulation.
+The SLAM launch starts the simulation, ROS-Gazebo bridges, robot state/joint-state publishing, RViz, and SLAM Toolbox using `config/sahayak_slam.yaml`.
 
-> The current verified keyboard-driving workflow uses `empty.sdf`. The
-> package also contains `worlds/sahayak_world.sdf`, but this README does
-> not claim that the custom world is part of the verified launch
-> workflow.
+In **Terminal 1**:
 
-------------------------------------------------------------------------
-
-## 8. Spawn Sahayak into Gazebo
-
-In **Terminal 2**, source the ROS and workspace environments, generate
-the URDF, and spawn the robot:
-
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
 source ~/sahayak/install/setup.bash
-
-cd ~/sahayak
-
-xacro src/sahayak_sim/urdf/sahayak.urdf.xacro -o /tmp/sahayak.urdf
-
-ros2 run ros_gz_sim create -world empty -name sahayak -file /tmp/sahayak.urdf -x 0 -y 0 -z 0.1
+ros2 launch sahayak_sim sahayak_slam.launch.py
 ```
 
-The create command specifies:
+Wait for Gazebo, RViz, and SLAM Toolbox to start.
 
-  Argument                    Purpose
-  --------------------------- -----------------------------
-  `-world empty`              Target world name
-  `-name sahayak`             Entity name in Gazebo
-  `-file /tmp/sahayak.urdf`   Generated robot description
-  `-x 0 -y 0`                 Initial horizontal position
-  `-z 0.1`                    Initial spawn height
+### Drive while mapping
 
-The robot should appear in the Gazebo window. Keep Gazebo running.
+In **Terminal 2**, run keyboard teleoperation:
 
-If the robot does not appear, check the terminal output first. Confirm
-that Gazebo is running, that the world is named `empty`, and that
-`/tmp/sahayak.urdf` exists.
-
-------------------------------------------------------------------------
-
-## 9. Differential-drive configuration
-
-The converted robot description contains a Gazebo differential-drive
-system. Its configured parameters are:
-
-  Parameter                         Configured value
-  ---------------------------- ---------------------
-  Left wheel joint                `left_wheel_joint`
-  Right wheel joint              `right_wheel_joint`
-  Wheel separation                         `0.400 m`
-  Wheel radius                             `0.050 m`
-  Velocity command topic                  `/cmd_vel`
-  Odometry topic                             `/odom`
-  Odometry frame                              `odom`
-  Child frame                            `base_link`
-  Odometry publish frequency                 `50 Hz`
-  Maximum linear velocity                  `0.5 m/s`
-  Maximum angular velocity               `1.5 rad/s`
-
-The plugin is responsible for converting linear and angular velocity
-commands into the corresponding left- and right-wheel motion in the
-simulation.
-
-These are the parameters currently present in the robot description;
-verify them in the Xacro/SDF if they are changed later.
-
-------------------------------------------------------------------------
-
-## 10. Bridge ROS 2 velocity commands to Gazebo
-
-Gazebo Transport and ROS 2 use different communication systems.
-`ros_gz_bridge` connects the velocity command topic between them.
-
-In **Terminal 3**:
-
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
-
-ros2 run ros_gz_bridge parameter_bridge /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist
+source ~/sahayak/install/setup.bash
+ros2 run teleop_twist_keyboard teleop_twist_keyboard
 ```
 
-This configures a ROS-to-Gazebo bridge:
+If it is not installed:
 
-``` text
-ROS 2 /cmd_vel
-geometry_msgs/msg/Twist
-        |
-        | ROS -> Gazebo
-        v
-Gazebo /cmd_vel
-gz.msgs.Twist
-        |
-        v
-Differential-drive system
-```
-
-Keep this bridge process running while driving the robot.
-
-The `]` in the bridge type expression indicates the ROS-to-Gazebo
-direction.
-
-------------------------------------------------------------------------
-
-## 11. Keyboard teleoperation
-
-Install the keyboard teleoperation package if it is not already
-installed:
-
-``` bash
+```bash
 sudo apt update
 sudo apt install ros-humble-teleop-twist-keyboard
 ```
 
-In **Terminal 4**:
+Use the movement keys displayed in the teleoperation terminal. Drive slowly and cover the environment with overlapping LiDAR observations. Avoid abrupt turns and excessive speed.
 
-``` bash
-source /opt/ros/humble/setup.bash
+### Save the map
 
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
+When mapping is complete, open another terminal:
 
-The node publishes `geometry_msgs/msg/Twist` messages to `/cmd_vel`. The
-bridge forwards those commands to Gazebo, and the differential-drive
-system moves the robot.
-
-Use the key instructions displayed by the teleoperation node. Keep the
-terminal focused while pressing the movement keys.
-
-------------------------------------------------------------------------
-
-## 12. Terminal arrangement for the working simulation
-
-Run the following processes in separate terminals:
-
-  Terminal     Process
-  ------------ -------------------------------------
-  Terminal 1   Gazebo Harmonic launch
-  Terminal 2   Xacro generation and robot spawning
-  Terminal 3   ROS--Gazebo `/cmd_vel` bridge
-  Terminal 4   Keyboard teleoperation
-
-All four processes must remain running for keyboard driving to work.
-
-### Quick-start command summary
-
-**Terminal 1 --- Gazebo:**
-
-``` bash
+```bash
 source /opt/ros/humble/setup.bash
 source ~/sahayak/install/setup.bash
-export GZ_SIM_RESOURCE_PATH=$HOME/sahayak/install/sahayak_sim/share:$GZ_SIM_RESOURCE_PATH
-export GZ_SIM_SYSTEM_PLUGIN_PATH=/usr/lib/x86_64-linux-gnu/gz-sim-8/plugins
-ros2 launch ros_gz_sim gz_sim.launch.py gz_version:=8 gz_args:="-r empty.sdf"
+cd ~/sahayak/src/sahayak_sim/maps
+ros2 run nav2_map_server map_saver_cli -f sahayak_environment
 ```
 
-**Terminal 2 --- Generate and spawn:**
+This creates or updates:
 
-``` bash
+- `sahayak_environment.pgm` — occupancy-grid image.
+- `sahayak_environment.yaml` — map metadata, including resolution and origin.
+
+The repository already contains a saved map with these filenames. Saving with the same name overwrites the existing files. Check the result in RViz before committing an updated map.
+
+## 7. Run Nav2 autonomous navigation
+
+Nav2 uses the saved map and starts map localization (AMCL) and the navigation stack. This is separate from the SLAM mapping workflow.
+
+**Stop the SLAM launch and teleoperation process before starting Nav2.** Do not run SLAM Toolbox and AMCL localization together: both may try to publish the `map -> odom` transform.
+
+In **Terminal 1**:
+
+```bash
 source /opt/ros/humble/setup.bash
 source ~/sahayak/install/setup.bash
-cd ~/sahayak
-xacro src/sahayak_sim/urdf/sahayak.urdf.xacro -o /tmp/sahayak.urdf
-ros2 run ros_gz_sim create -world empty -name sahayak -file /tmp/sahayak.urdf -x 0 -y 0 -z 0.1
+ros2 launch sahayak_sim sahayak_navigation.launch.py
 ```
 
-**Terminal 3 --- Bridge:**
+Wait for Gazebo, RViz, AMCL, and Nav2 to finish starting.
 
-``` bash
-source /opt/ros/humble/setup.bash
-ros2 run ros_gz_bridge parameter_bridge /cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist
-```
+### Set the initial pose
 
-**Terminal 4 --- Keyboard:**
+Set the initial robot pose after every fresh Nav2 launch:
 
-``` bash
-source /opt/ros/humble/setup.bash
-ros2 run teleop_twist_keyboard teleop_twist_keyboard
-```
+1. In RViz, ensure the **Fixed Frame** is `map`.
+2. Select **2D Pose Estimate** from the toolbar.
+3. Click the robot's approximate position on the map and drag in the direction the robot is facing.
+4. Wait for AMCL to converge and for the robot pose/scan to align with the map.
 
-------------------------------------------------------------------------
+If the robot is misplaced, repeat the initial-pose estimate. Confirm that the saved map matches the current Gazebo world.
 
-## 13. Useful verification and troubleshooting commands
+### Send a navigation goal
 
-### Check ROS package availability
+1. Select **Nav2 Goal** in RViz.
+2. Click the destination on the map.
+3. Drag to set the desired final orientation.
+4. Nav2 should plan a path and command the simulated robot toward the goal.
 
-``` bash
-source /opt/ros/humble/setup.bash
-ros2 pkg executables ros_gz_sim
-```
+The configured global and local costmaps use LiDAR observations for obstacle marking and clearing. Navigation depends on localization, map quality, sensor data, transforms, and costmap configuration.
 
-### Check Gazebo version
+## 8. Named location data
 
-``` bash
-gz sim --versions
-```
+The package includes `save_location.py` and `config/sahayak_locations.json`. The JSON file stores named destination coordinates and orientation values; it is separate from the occupancy map.
 
-### Check Gazebo topics
+The current location-saver workflow expects a localized pose from `/amcl_pose`. Run Nav2, set the initial pose, and wait for AMCL to converge before using it.
 
-``` bash
-gz topic -l
-```
+## 9. Important topics and frames
 
-### Check Gazebo world services
+| Interface | Purpose |
+|---|---|
+| `/cmd_vel` | Velocity commands for the simulated differential drive |
+| `/odom` | Simulated wheel odometry |
+| `/scan` | LiDAR laser scan |
+| `/clock` | Gazebo simulation clock |
+| `/joint_states` | Joint states converted from Gazebo |
+| `/tf`, `/tf_static` | Robot and navigation transforms |
+| `map` | Occupancy-map / SLAM frame |
+| `odom` | Odometry frame |
+| `base_link` | Robot base frame |
+| `lidar_link` | LiDAR sensor frame |
 
-``` bash
-gz service -l | grep /world/empty
-```
+Useful checks:
 
-### Check ROS topics
-
-``` bash
+```bash
 ros2 topic list
-```
-
-### Check velocity topic information
-
-``` bash
-ros2 topic info /cmd_vel
-```
-
-### Check whether ROS is receiving odometry
-
-``` bash
+ros2 topic info /scan
 ros2 topic echo /odom
+ros2 topic echo /joint_states
+ros2 run tf2_tools view_frames
 ```
 
-Note: the differential-drive plugin is configured to publish `/odom` in
-Gazebo. The current verified bridge command only bridges `/cmd_vel`;
-Gazebo odometry will not automatically become a ROS 2 topic unless an
-odometry bridge is also started.
+## 10. Troubleshooting
 
-### Common issues
+### Gazebo cannot find the world or meshes
 
-**1. The robot does not spawn and the terminal repeatedly says it is
-requesting world names.**
+- Confirm the package built successfully.
+- Source ROS 2 Humble and the workspace overlay.
+- Check `GZ_SIM_RESOURCE_PATH`.
+- Confirm the world and model assets exist under `src/sahayak_sim`.
 
--   Confirm Gazebo Harmonic is running.
--   Confirm the Harmonic-specific ROS integration is installed.
--   Check that the Gazebo world name is `empty`.
--   Check that the create command uses `-world empty`.
--   Avoid mixing the older Fortress ROS integration with Gazebo
-    Harmonic.
+### The robot does not move
 
-**2. Gazebo cannot find meshes.**
+- Confirm the simulation is running.
+- Confirm teleoperation publishes to `/cmd_vel`.
+- Check that the ROS-Gazebo bridge is active.
+- Check the differential-drive joint names and plugin configuration in `urdf/sahayak.urdf.xacro`.
 
--   Source the workspace.
--   Set `GZ_SIM_RESOURCE_PATH` in the Gazebo launch terminal.
--   Confirm that the package has been built and that the installed share
-    directory exists.
+### SLAM starts but no map appears
 
-**3. Sahayak spawns but does not move.**
+- Confirm `/scan` is publishing.
+- Confirm `lidar_link` is connected to `base_link` through TF.
+- Confirm `/clock` is available and simulation time is enabled.
+- Check the SLAM Toolbox terminal for scan or transform errors.
+- Drive slowly to provide overlapping scans.
 
-Check the following:
+### Nav2 starts but the robot does not localize
 
--   The differential-drive system is loaded.
--   The bridge process is running.
--   Keyboard teleoperation is publishing on `/cmd_vel`.
--   The topic names and message types match.
--   The left and right wheel joint names in the plugin match the robot
-    description.
+- Confirm both map files exist and the YAML image filename is correct.
+- Set **2D Pose Estimate** after every fresh Nav2 launch.
+- Confirm the robot is within the saved map and the estimated heading is approximately correct.
+- Check `/scan`, `/odom`, `/tf`, and AMCL/Nav2 logs.
 
-**4. A new terminal cannot find ROS packages.**
+### Nav2 cannot plan a path
 
-Run:
+- Confirm AMCL has converged.
+- Check that the goal is in free, reachable space.
+- Inspect the global and local costmaps in RViz.
+- Confirm LiDAR data reaches the costmap obstacle layers.
 
-``` bash
-source /opt/ros/humble/setup.bash
-source ~/sahayak/install/setup.bash
-```
+### TF timestamp or transform errors
 
-------------------------------------------------------------------------
+- Confirm simulation-related nodes use `use_sim_time: true`.
+- Confirm Gazebo `/clock` is bridged.
+- Inspect the TF tree with `ros2 run tf2_tools view_frames`.
+- Check that fixed sensor and wheel transforms are being published.
 
-## 14. Current development status
+## 11. Available workflows
 
-### Completed and demonstrated
+| Workflow | Launch file | Purpose |
+|---|---|---|
+| Simulation | `simulation.launch.py` | Start Gazebo and spawn Sahayak |
+| SLAM mapping | `sahayak_slam.launch.py` | Build a map while manually driving |
+| Nav2 navigation | `sahayak_navigation.launch.py` | Localize on the saved map and navigate to RViz goals |
 
--   Sahayak simulation package created inside the workspace `src`
-    directory.
--   Robot Xacro converted to URDF.
--   Robot spawned in Gazebo Harmonic.
--   ROS 2 Humble and Gazebo Harmonic integration configured.
--   Differential-drive system used for simulated wheel control.
--   ROS-to-Gazebo velocity bridge started.
--   Keyboard teleoperation successfully used to drive the simulated
-    mobile base.
+**SLAM mapping and saved-map Nav2 localization are separate launch modes in this version.** The combined online-SLAM-plus-Nav2 launch/configuration is not part of this documented workflow. To update the saved map, run SLAM, save the map, stop the SLAM workflow, and then launch Nav2 using the updated map.
 
-### Not yet established by this milestone
+Gazebo simulation does not by itself validate physical motors, encoders, hardware odometry, or real-world navigation performance.
 
-The following should be treated as future work unless separately
-implemented and tested:
+## 12. Notes for team members
 
--   Physical motor and encoder integration.
--   Hardware odometry validation.
--   LiDAR-based mapping.
--   SLAM Toolbox configuration and mapping tests.
--   Nav2 autonomous navigation.
--   Autonomous obstacle avoidance.
--   Full sensor and TF integration.
--   Custom indoor environment validation.
--   Integration of the complete robot hardware.
+1. Use Ubuntu 22.04, ROS 2 Humble, and Gazebo Harmonic for the tested setup.
+2. Build from the workspace root (`~/sahayak`).
+3. Source ROS 2 and the workspace in every new terminal.
+4. Run either SLAM mapping or AMCL localization at a time.
+5. Set the AMCL initial pose in RViz after each fresh Nav2 launch.
+6. Save updated map files under `src/sahayak_sim/maps/`.
+7. Do not commit build/install/log directories, access tokens, passwords, or other credentials.
 
-------------------------------------------------------------------------
+---
 
-## 15. Notes for team members
-
-1.  Use Ubuntu 22.04, ROS 2 Humble, and Gazebo Harmonic for the
-    currently verified setup.
-2.  Use the Harmonic-specific ROS integration packages.
-3.  Build from the workspace root (`~/sahayak`), not from inside the
-    package directory.
-4.  Source ROS 2 and the workspace in every new terminal.
-5.  Set the Gazebo resource path before launching Gazebo.
-6.  Generate the URDF from the Xacro source before spawning the robot.
-7.  Start Gazebo first, then spawn the robot, then start the bridge and
-    keyboard teleoperation.
-8.  Do not edit wheel geometry or plugin parameters without checking the
-    existing robot description and testing the result.
-9.  The generated URDF in `/tmp` is temporary; the Xacro files in this
-    package are the source of truth.
-10. Do not commit access tokens, passwords, or other credentials to the
-    repository.
-
-This README describes the working simulation workflow established for
-the current Sahayak mobile-base milestone. Update it as the simulation
-architecture, package dependencies, launch files, or tested features
-evolve.
+For troubleshooting, share the exact terminal error output and indicate which launch workflow was running.
