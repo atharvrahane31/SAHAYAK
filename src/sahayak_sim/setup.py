@@ -52,6 +52,7 @@ setup(
     license='TODO',
     tests_require=['pytest'],
     entry_points={
-        'console_scripts': [],
+        'console_scripts': [
+		'gazebo_joint_state_bridge = sahayak_sim.gazebo_joint_state_bridge:main',],
     },
 )

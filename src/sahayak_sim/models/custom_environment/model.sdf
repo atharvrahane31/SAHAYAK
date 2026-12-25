@@ -1,0 +1,62 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <model name="custom_environment">
+    <static>true</static>
+    <link name="environment_link">
+      <!-- Original GLB is the only visual asset; this preserves its materials and colours. -->
+      <visual name="environment_visual">
+        <pose>0 0 0 1.57079632679 0 0</pose>
+        <geometry><mesh><uri>model://custom_environment/meshes/Sahayak_env.glb</uri></mesh></geometry>
+      </visual>
+      <!-- Invisible primitive collision boxes derived from the GLB box components. -->
+      <collision name="environment_collision_1">
+        <pose>0.000000 5.850000 1.550000 0 0 0</pose>
+        <geometry><box><size>0.250000 8.000000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_2">
+        <pose>-5.875000 1.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>7.750000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_3">
+        <pose>1.000000 1.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>3.000000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_4">
+        <pose>6.875000 1.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>5.750000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_5">
+        <pose>0.000000 -5.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>0.250000 8.000000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_6">
+        <pose>-8.000000 -1.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>3.500000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_7">
+        <pose>1.750000 -1.750000 1.550000 0 0 0</pose>
+        <geometry><box><size>13.000000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_8">
+        <pose>-9.875000 -0.000000 1.550000 0 0 0</pose>
+        <geometry><box><size>0.250000 20.000000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_9">
+        <pose>9.875000 -0.000000 1.550000 0 0 0</pose>
+        <geometry><box><size>0.250000 20.000000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_10">
+        <pose>0.000000 9.875000 1.550000 0 0 0</pose>
+        <geometry><box><size>20.000000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_11">
+        <pose>0.000000 -9.875000 1.550000 0 0 0</pose>
+        <geometry><box><size>20.000000 0.250000 3.000000</size></box></geometry>
+      </collision>
+      <collision name="environment_collision_12">
+        <pose>0.000000 -0.000000 0.025000 0 0 0</pose>
+        <geometry><box><size>20.000000 20.000000 0.050000</size></box></geometry>
+      </collision>
+    </link>
+  </model>
+</sdf>

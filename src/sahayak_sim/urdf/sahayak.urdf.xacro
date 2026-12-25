@@ -116,7 +116,7 @@
   <joint name="left_wheel_joint" type="continuous">
     <parent link="base_link"/>
     <child link="left_wheel_link"/>
-    <origin xyz="0 0.200 0.040" rpy="0 0 0"/>
+    <origin xyz="0 0.200 0.0325" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
     <limit effort="20" velocity="20"/>
     <dynamics damping="0.05" friction="0.0"/>
@@ -154,7 +154,7 @@
   <joint name="right_wheel_joint" type="continuous">
     <parent link="base_link"/>
     <child link="right_wheel_link"/>
-    <origin xyz="0 -0.200 0.040" rpy="0 0 0"/>
+    <origin xyz="0 -0.200 0.0325" rpy="0 0 0"/>
     <axis xyz="0 1 0"/>
     <limit effort="20" velocity="20"/>
     <dynamics damping="0.05" friction="0.0"/>
@@ -205,7 +205,7 @@
   <joint name="front_caster_fixed_joint" type="fixed">
     <parent link="base_link"/>
     <child link="front_caster_link"/>
-    <origin xyz="0.271 0 0.0114" rpy="0 0 0"/>
+    <origin xyz="0.271 0 0.00" rpy="0 0 0"/>
   </joint>
 
   <link name="rear_caster_link">
@@ -235,7 +235,7 @@
   <joint name="rear_caster_fixed_joint" type="fixed">
     <parent link="base_link"/>
     <child link="rear_caster_link"/>
-    <origin xyz="-0.271 0 0.0114" rpy="0 0 0"/>
+    <origin xyz="-0.271 0 0.00" rpy="0 0 0"/>
   </joint>
 
   <!-- ========================================================= -->
@@ -298,6 +298,7 @@
   <gazebo reference="lidar_link">
     <sensor name="sahayak_lidar" type="gpu_lidar">
       <topic>/scan</topic>
+	<gz_frame_id>lidar_link</gz_frame_id>
       <update_rate>10</update_rate>
       <always_on>true</always_on>
       <visualize>true</visualize>
